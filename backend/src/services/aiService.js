@@ -84,6 +84,40 @@ function suggestEmergencySurgeryByAI(problemText, notesText = '') {
   return 'Emergency Surgical Procedure';
 }
 
+// ---------- AI Surgeon matching (used when a patient is routed to surgery) ----------
+// Picks the best surgeon from the (admin-editable) surgeon list by problem / notes / surgery type.
+function pickSurgeon(keyword) {
+  const list = store.get().surgeons || [];
+  const k = keyword.toLowerCase();
+  return list.find(s => (s.specialty || '').toLowerCase().includes(k)) || null;
+}
+
+function analyzeSurgeonFromRecords(problemText, notesText = '') {
+  const text = `${problemText || ''} ${notesText || ''}`.toLowerCase();
+  const has = (...words) => words.some(w => text.includes(w));
+  const list = store.get().surgeons || [];
+
+  let surgeon = null, reason = '';
+  if (has('eye', 'vision', 'sight', 'cataract', 'retina', 'ocular')) {
+    surgeon = pickSurgeon('ophthal');
+    reason = 'Matched Ophthalmic Surgeon for eye / vision problem.';
+  } else if (has('heart', 'chest', 'cardiac', 'cardio', 'bp')) {
+    surgeon = pickSurgeon('cardiac');
+    reason = 'Matched Cardiac Surgeon for heart / chest problem.';
+  } else if (has('bone', 'fracture', 'crack', 'joint', 'knee', 'ortho', 'sprain')) {
+    surgeon = pickSurgeon('ortho');
+    reason = 'Matched Orthopedic Trauma Surgeon for bone / joint injury.';
+  } else if (has('stomach', 'abdomen', 'abdominal', 'appendix', 'hernia', 'gall', 'gastric', 'ulcer')) {
+    surgeon = pickSurgeon('general');
+    reason = 'Matched General & Laparoscopic Surgeon for abdominal problem.';
+  }
+  if (!surgeon) {
+    surgeon = pickSurgeon('general') || list[0] || null;
+    reason = surgeon ? 'No specific match found - General Surgeon selected from records.' : 'No surgeons are available in the records.';
+  }
+  return { surgeon, reason };
+}
+
 
 // ---------- AI-drafted Doctor Clinical Notes ----------
 // Each topic: keywords that trigger it + the structured pieces of the note.
@@ -193,4 +227,4 @@ function generateClinicalNotesByAI(problemText, { age, bloodGroup } = {}) {
   return lines.join('\n');
 }
 
-module.exports = { analyzeDoctorFromRecords, suggestMedicinesByAI, suggestEmergencySurgeryByAI, generateClinicalNotesByAI };
+module.exports = { analyzeDoctorFromRecords, analyzeSurgeonFromRecords, suggestMedicinesByAI, suggestEmergencySurgeryByAI, generateClinicalNotesByAI };
