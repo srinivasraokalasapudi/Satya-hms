@@ -1,0 +1,286 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+body { font-family: 'Inter', sans-serif; }
+
+/* ============================================================
+   SATYA "MEDICAL AURORA" THEME
+   Deep teal + midnight indigo, glowing aqua / violet / emerald light
+   ============================================================ */
+:root {
+  --aurora-bg:
+    radial-gradient(60rem 42rem at 8% -8%,  rgba(34, 211, 238, .38), transparent 62%),
+    radial-gradient(52rem 42rem at 96% 8%,  rgba(139, 92, 246, .36), transparent 62%),
+    radial-gradient(58rem 46rem at 50% 112%, rgba(16, 185, 129, .30), transparent 62%),
+    linear-gradient(160deg, #06283d 0%, #0a1f44 52%, #1b1448 100%);
+  --grad-primary: linear-gradient(135deg, #0891b2 0%, #4f46e5 100%);
+  --grad-primary-hover: linear-gradient(135deg, #0e7490 0%, #4338ca 100%);
+  --grad-success: linear-gradient(135deg, #059669 0%, #0d9488 100%);
+  --grad-violet: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+  --accent-bar: linear-gradient(90deg, #22d3ee, #6366f1, #a855f7);
+}
+html { background: #06283d; }
+.app-bg { background: var(--aurora-bg); background-attachment: fixed; }
+
+/* soft dotted texture over the aurora */
+.app-bg::before {
+  content: ""; position: fixed; inset: 0; z-index: 0; pointer-events: none;
+  background-image: radial-gradient(rgba(255,255,255,.07) 1px, transparent 1px);
+  background-size: 26px 26px;
+}
+#app { position: relative; z-index: 1; }
+
+/* ---- Header / footer ---- */
+.app-bg header {
+  background: linear-gradient(90deg, rgba(6,40,61,.94), rgba(20,20,70,.94)) !important;
+  box-shadow: 0 8px 30px -12px rgba(0,0,0,.6), inset 0 -1px 0 rgba(34,211,238,.35);
+}
+.app-bg header button.bg-white {            /* active tab pill */
+  background-image: linear-gradient(135deg, #22d3ee, #6366f1);
+  color: #fff !important;
+  box-shadow: 0 6px 16px -6px rgba(99,102,241,.8);
+}
+.app-bg header .bg-blue-600 { background-image: var(--grad-primary); box-shadow: 0 6px 16px -6px rgba(34,211,238,.7); }
+.app-bg footer { background: rgba(3, 15, 30, .65) !important; backdrop-filter: blur(6px); }
+
+/* ---- Cards: crisp white with a glowing gradient top-edge ---- */
+main .rounded-2xl.bg-white {
+  background: var(--accent-bar) top / 100% 4px no-repeat, rgba(255,255,255,.97);
+  border: 1px solid rgba(255,255,255,.6);
+  border-radius: 1.25rem;
+  box-shadow: 0 18px 40px -18px rgba(0,0,0,.65), 0 2px 0 rgba(255,255,255,.4) inset;
+  transition: box-shadow .2s ease;
+}
+main .rounded-2xl.bg-white:hover { box-shadow: 0 24px 50px -18px rgba(0,0,0,.75), 0 0 0 1px rgba(34,211,238,.35); }
+main h2.text-white { text-shadow: 0 2px 12px rgba(0,0,0,.35); letter-spacing: .01em; }
+
+/* ---- Buttons: gradient accents ---- */
+main .bg-blue-600, .modal-safe .bg-blue-600 { background-image: var(--grad-primary); }
+main .bg-blue-600:hover, .modal-safe .bg-blue-600:hover { background-image: var(--grad-primary-hover); }
+main .bg-indigo-600, .modal-safe .bg-indigo-600 { background-image: var(--grad-violet); }
+main .bg-emerald-600, .modal-safe .bg-emerald-600 { background-image: var(--grad-success); }
+main button.bg-blue-600, main button.bg-indigo-600, main button.bg-emerald-600,
+.modal-safe button.bg-emerald-600 { box-shadow: 0 8px 18px -8px rgba(8,145,178,.7); transition: transform .12s ease, filter .15s ease; }
+main button:active { transform: scale(.985); }
+main button.bg-blue-600:hover, main button.bg-indigo-600:hover, main button.bg-emerald-600:hover { filter: brightness(1.06); }
+
+/* ---- Form focus glow ---- */
+main input:focus, main select:focus, main textarea:focus,
+.modal-safe input:focus, .modal-safe textarea:focus {
+  outline: none; border-color: #06b6d4; box-shadow: 0 0 0 3px rgba(6,182,212,.28);
+}
+
+/* ---- Nice scrollbars + selection ---- */
+::selection { background: rgba(34,211,238,.35); }
+* { scrollbar-width: thin; scrollbar-color: rgba(99,102,241,.6) transparent; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: linear-gradient(#22d3ee, #6366f1); border-radius: 9999px; border: 2px solid transparent; background-clip: padding-box; }
+
+@keyframes marquee {
+  0% { transform: translateX(100%); }
+  100% { transform: translateX(-100%); }
+}
+.animate-marquee {
+  display: inline-block;
+  white-space: nowrap;
+  animation: marquee 25s linear infinite;
+}
+.animate-marquee:hover {
+  animation-play-state: paused;
+}
+
+/* ============================================================
+   FULL-SCREEN RESPONSIVE LOGIN
+   Phones -> Tablets -> Laptops -> Desktops -> Large/4K screens
+   ============================================================ */
+html, body { width: 100%; min-height: 100%; margin: 0; }
+body { min-height: 100vh; min-height: 100dvh; overflow-x: hidden; }
+
+.login-screen {
+  position: relative;
+  overflow: hidden;
+  background: var(--aurora-bg);   /* same aurora as the dashboard */
+  flex: 1;
+  width: 100%;
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;          /* phones & tablets: stacked */
+}
+
+/* ---------- Branding panel ---------- */
+.login-brand {
+  position: relative;
+  color: #fff;
+  padding: clamp(1.25rem, 4vw, 4rem);
+  padding-top: max(clamp(1.25rem, 4vw, 4rem), env(safe-area-inset-top));
+  padding-left: max(clamp(1.25rem, 4vw, 4rem), env(safe-area-inset-left));
+}
+.login-brand-inner {
+  position: relative;
+  z-index: 1;
+  height: 100%;
+  max-width: 44rem;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: clamp(1rem, 3vh, 2rem);
+}
+.login-blob { position: absolute; border-radius: 9999px; filter: blur(60px); opacity: .35; pointer-events: none; }
+.login-blob-1 { width: 18rem; height: 18rem; background: #2dd4bf; top: -6rem; right: -5rem; }
+.login-blob-2 { width: 22rem; height: 22rem; background: #6366f1; bottom: -8rem; left: -6rem; }
+
+.login-logo { padding: clamp(.5rem, 1vw, .9rem); background: rgba(255,255,255,.12); border-radius: .9rem; }
+.login-logo-icon { width: clamp(1.75rem, 3vw, 3rem); height: clamp(1.75rem, 3vw, 3rem); color: #67e8f9; }
+.login-title { font-size: clamp(1.5rem, 3.2vw, 3rem); font-weight: 800; line-height: 1.1; }
+.login-desc { color: #dbeafe; font-size: clamp(.85rem, 1.25vw, 1.25rem); line-height: 1.65; max-width: 36rem; }
+.login-quote {
+  padding: clamp(.9rem, 1.6vw, 1.75rem);
+  background: rgba(255,255,255,.1);
+  border: 1px solid rgba(255,255,255,.18);
+  border-radius: 1rem;
+  font-style: italic;
+  color: #dbeafe;
+  font-size: clamp(.8rem, 1.15vw, 1.2rem);
+  line-height: 1.6;
+  backdrop-filter: blur(6px);
+}
+.login-meta {
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem;
+  color: #bfdbfe;
+  font-size: clamp(.7rem, .95vw, 1rem);
+  border-top: 1px solid rgba(255,255,255,.12);
+  padding-top: 1rem;
+}
+
+/* ---------- Form panel ---------- */
+.login-form-wrap {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  z-index: 1;
+  padding: clamp(1rem, 4vw, 4rem);
+  padding-bottom: max(clamp(1.25rem, 4vw, 4rem), env(safe-area-inset-bottom));
+  padding-right: max(clamp(1.25rem, 4vw, 4rem), env(safe-area-inset-right));
+}
+/* The login form sits inside a white box on the blue screen */
+.login-form-inner {
+  width: 100%;
+  max-width: clamp(20rem, 38vw, 34rem);
+  background: var(--accent-bar) top / 100% 4px no-repeat, #fff;
+  color: #1e293b;
+  border-radius: 1.25rem;
+  padding: clamp(1.25rem, 3vw, 3rem);
+  box-shadow: 0 30px 60px -15px rgba(0, 0, 0, .6);
+}
+.login-form-inner .bg-blue-600 { background-image: var(--grad-primary); }
+.login-form-inner .bg-indigo-600 { background-image: var(--grad-violet); }
+.login-heading { font-size: clamp(1.35rem, 2.2vw, 2.25rem); font-weight: 800; color: #0f172a; line-height: 1.2; }
+.login-sub { font-size: clamp(.78rem, 1vw, 1rem); color: #64748b; margin-top: .25rem; }
+.login-role-btn { padding: .4rem .9rem; border-radius: .5rem; font-size: clamp(.78rem, .95vw, .95rem); transition: all .15s; }
+.login-label { display: block; font-size: clamp(.78rem, .95vw, .95rem); font-weight: 600; color: #334155; margin-bottom: .35rem; }
+.login-input {
+  width: 100%;
+  padding: clamp(.7rem, 1.2vw, 1rem) 1rem;
+  border: 1px solid #cbd5e1;
+  border-radius: .75rem;
+  font-size: 16px;                 /* >=16px stops iOS zoom-on-focus */
+  outline: none;
+  transition: box-shadow .15s, border-color .15s;
+}
+@media (min-width: 1536px) { .login-input { font-size: 1.1rem; } }
+.login-input:focus { border-color: #3b82f6; box-shadow: 0 0 0 3px rgba(59,130,246,.3); }
+.login-submit {
+  width: 100%;
+  padding: clamp(.8rem, 1.4vw, 1.15rem);
+  background: var(--grad-primary); color: #fff; font-weight: 700;
+  font-size: clamp(.9rem, 1.1vw, 1.15rem);
+  border-radius: .85rem;
+  box-shadow: 0 10px 20px -8px rgba(37,99,235,.6);
+  transition: background .15s, transform .1s;
+}
+.login-submit:hover { background: var(--grad-primary-hover); }
+.login-submit:active { transform: scale(.99); }
+
+/* ---------- Laptops / Desktops / Large screens: side-by-side, full height ---------- */
+@media (min-width: 1024px) {
+  .login-screen { flex-direction: row; }
+  .login-brand, .login-form-wrap { flex: 1 1 50%; min-height: 100vh; min-height: 100dvh; }
+  .login-brand { padding-block: clamp(2rem, 6vh, 5rem); }
+  .login-brand-inner { max-width: 40rem; margin: 0 0 0 auto; }
+}
+
+/* ---------- Tablets (portrait): a bit more breathing room on the banner ---------- */
+@media (min-width: 640px) and (max-width: 1023px) {
+  .login-brand-inner { gap: 1.25rem; }
+}
+
+/* ---------- Phones: compact banner so the form is visible quickly ---------- */
+@media (max-width: 639px) {
+  .login-quote { display: none; }
+  .login-meta { padding-top: .75rem; }
+  .login-form-wrap { align-items: flex-start; padding-top: .25rem; }
+  .login-form-inner { max-width: 100%; }
+}
+
+/* ---------- Short landscape phones: hide extras, allow scroll ---------- */
+@media (max-height: 520px) and (orientation: landscape) {
+  .login-quote, .login-meta { display: none; }
+  .login-brand, .login-form-wrap { min-height: auto; }
+}
+
+
+/* ============================================================
+   WHOLE-APP RESPONSIVE LAYER
+   ============================================================ */
+
+/* Fluid page width: edge-to-edge on phones, generous gutters on big screens */
+.page-container {
+  width: 100%;
+  max-width: 120rem;                       /* 1920px content cap on ultra-wide */
+  margin-inline: auto;
+  padding-inline: clamp(.75rem, 3vw, 3rem);
+  padding-left: max(clamp(.75rem, 3vw, 3rem), env(safe-area-inset-left));
+  padding-right: max(clamp(.75rem, 3vw, 3rem), env(safe-area-inset-right));
+}
+
+/* Scale the whole UI (Tailwind is rem-based) on large monitors / TVs */
+@media (min-width: 1536px) { html { font-size: 17px; } }
+@media (min-width: 1920px) { html { font-size: 18px; } }
+@media (min-width: 2560px) { html { font-size: 22px; } }
+@media (min-width: 3200px) { html { font-size: 28px; } }
+
+/* Hide scrollbar on horizontal tab strips (still swipe/scroll-able) */
+.no-scrollbar { scrollbar-width: none; -ms-overflow-style: none; -webkit-overflow-scrolling: touch; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+
+/* Form controls: 16px on phones/tablets stops iOS zoom-on-focus */
+@media (max-width: 1023px) {
+  input:not([type="checkbox"]), select, textarea { font-size: 16px !important; }
+}
+input, select, textarea { max-width: 100%; }
+
+/* Touch devices: comfortable tap targets */
+@media (pointer: coarse) {
+  main button, .modal-safe button { min-height: 40px; }
+}
+
+/* Long text / numbers never break layout */
+main, .modal-safe { overflow-wrap: anywhere; }
+img { max-width: 100%; height: auto; }
+
+/* Safe areas for the slide-in drawer on notched phones */
+.modal-safe { padding-bottom: max(1rem, env(safe-area-inset-bottom)); }
+
+/* Respect reduced-motion preference */
+@media (prefers-reduced-motion: reduce) {
+  .animate-marquee { animation: none; }
+}
+
+/* Printing the bill / report: only the content, no chrome */
+@media print {
+  header, footer, .modal-safe, button { display: none !important; }
+  main { padding: 0 !important; max-width: 100% !important; }
+  html, body { background: #fff !important; }
+}
