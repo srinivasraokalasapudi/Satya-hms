@@ -318,6 +318,7 @@ function render() {
                     <h4 class="font-bold text-slate-800 text-sm">${s.surgeryName}</h4>
                     <p class="text-slate-600">Patient: <strong>${s.patientName}</strong> (${s.age} Yrs)</p>
                     <p class="text-slate-500">Doctor: ${s.doctorName} | Date: ${s.date}</p>
+                    ${s.surgeonName ? `<p class="text-indigo-600 font-medium">Surgeon: ${s.surgeonName}${s.surgeonSpecialty ? ` (${s.surgeonSpecialty})` : ''}</p>` : ''}
                     <p class="font-bold text-blue-600 mt-1">Amount: ₹${s.amount.toLocaleString()}</p>
                   </div>
 
@@ -647,12 +648,33 @@ ${activePatientBill?.paidStatus ? `
 
             <div class="bg-red-50 border border-red-200 p-3 rounded-xl space-y-2 text-xs">
               <label class="flex items-center space-x-2 cursor-pointer">
-                <input type="checkbox" ${state.activeCheckInModal.isEmergencySurgery ? 'checked' : ''} onchange="state.activeCheckInModal.isEmergencySurgery=this.checked; render();" />
+                <input type="checkbox" ${state.activeCheckInModal.isEmergencySurgery ? 'checked' : ''} onchange="toggleSurgeryRoute(this.checked)" />
                 <span class="font-bold text-red-800">Route to Surgery (Emergency)</span>
               </label>
-              ${state.activeCheckInModal.isEmergencySurgery ? `
-                <input type="text" value="${state.activeCheckInModal.surgeryName}" onchange="state.activeCheckInModal.surgeryName=this.value" class="w-full px-3 py-1.5 border border-red-300 rounded text-xs mt-1" />
-              ` : ''}
+              ${state.activeCheckInModal.isEmergencySurgery ? (() => {
+                const m = state.activeCheckInModal;
+                const sg = INITIAL_SURGEONS.find(x => x.id === m.surgeonId);
+                return `
+                <input type="text" value="${m.surgeryName}" onchange="state.activeCheckInModal.surgeryName=this.value" class="w-full px-3 py-1.5 border border-red-300 rounded text-xs mt-1" />
+
+                <div class="bg-indigo-50 border border-indigo-200 p-3 rounded-xl flex flex-col gap-2">
+                  <div class="flex justify-between items-center gap-2">
+                    <div>
+                      <span class="text-xs font-bold text-indigo-900 block">AI Surgeon Matching Engine</span>
+                      <span class="text-[11px] text-indigo-700">${m.surgeonBusy ? 'Matching surgeon...' : (m.surgeonReason || 'Analyzes the problem against the surgeon database.')}</span>
+                    </div>
+                    <button type="button" onclick="matchSurgeonByAI()" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold rounded-lg shadow shrink-0">AI Match Surgeon</button>
+                  </div>
+                  ${sg ? `
+                    <div class="bg-emerald-50 border border-emerald-200 p-2.5 rounded-lg text-[11px] flex flex-wrap justify-between items-center gap-2 text-emerald-800">
+                      <span>Suggested Surgeon: <strong>${sg.name}</strong> <span class="text-emerald-600">(${sg.specialty})</span></span>
+                      <span class="font-bold">Surgery Fee ₹${Number(sg.fee).toLocaleString('en-IN')}</span>
+                    </div>` : ''}
+                  <select onchange="setSurgeon(this.value)" class="w-full px-2.5 py-1.5 border rounded-lg text-xs bg-white">
+                    ${INITIAL_SURGEONS.map(x => `<option value="${x.id}" ${x.id === m.surgeonId ? 'selected' : ''}>${x.name} - ${x.specialty} (₹${Number(x.fee).toLocaleString('en-IN')})</option>`).join('')}
+                  </select>
+                </div>`;
+              })() : ''}
             </div>
           </div>
 
@@ -689,6 +711,16 @@ ${activePatientBill?.paidStatus ? `
             </div>
           </div>
           <p class="text-[10px] text-slate-500">Check that the name shown in the UPI app is <strong>${state.upi.payeeName}</strong> before paying.</p>
+
+          <div class="bg-amber-50 border border-amber-200 rounded-xl p-3 text-left space-y-2 text-[11px] text-amber-900">
+            <p class="font-bold">Scan not working?</p>
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-mono font-semibold break-all">${state.upi.vpa}</span>
+              <button type="button" onclick="copyUpiId()" class="px-2.5 py-1 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-lg shrink-0">Copy UPI ID</button>
+            </div>
+            <a href="${buildUpiUri(billTotal, 'Bill ' + (activePatientBill?.patientId || ''))}" class="block text-center px-2.5 py-1.5 bg-white border border-amber-300 rounded-lg font-bold text-amber-800 sm:hidden">Open in UPI app</a>
+            <p class="text-amber-800">Large amounts can be declined by some UPI apps on personal accounts. Use <strong>Card (Razorpay)</strong>, which also offers UPI, or Cash instead.</p>
+          </div>
 
           <button onclick="confirmBillingPayment('${activePatientBill?.patientId}')" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow">
             Confirm UPI Payment Received
