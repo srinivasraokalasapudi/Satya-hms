@@ -117,7 +117,10 @@ async function openCheckInModal(consultId) {
       medicinesText: ai.medicines.medicinesText,
       isEmergencySurgery: c.problem.toLowerCase().includes('crack') || c.problem.toLowerCase().includes('emergency'),
       surgeryName: ai.surgeryName,
-      aiReason: ai.medicines.reason
+      aiReason: ai.medicines.reason,
+      // AI suggested surgeon (shown when "Route to Surgery" is ticked)
+      surgeonId: ai.surgeon?.id || '',
+      surgeonReason: ai.surgeonReason || ''
     };
   } catch (err) {
     alert(err.message);
@@ -142,6 +145,40 @@ async function regenerateClinicalNotes() {
   render();
 }
 
+// "Route to Surgery" ticked -> AI picks the surgeon (same idea as AI Match Doctor in Appointment)
+async function toggleSurgeryRoute(checked) {
+  const m = state.activeCheckInModal;
+  if (!m) return;
+  m.isEmergencySurgery = checked;
+  if (checked) { render(); await matchSurgeonByAI(); return; }
+  render();
+}
+
+async function matchSurgeonByAI() {
+  const m = state.activeCheckInModal;
+  if (!m) return;
+  m.surgeonBusy = true;
+  render();
+  try {
+    const res = await api.post('/api/ai/match-surgeon', { problem: m.problem, notes: m.notes });
+    m.surgeonId = res.surgeon?.id || '';
+    m.surgeonReason = res.reason;
+    m.surgeryName = res.surgeryName || m.surgeryName;
+  } catch (err) {
+    alert(err.message);
+  }
+  m.surgeonBusy = false;
+  render();
+}
+
+function setSurgeon(id) {
+  const m = state.activeCheckInModal;
+  if (!m) return;
+  m.surgeonId = id;
+  m.surgeonReason = 'Surgeon changed manually by the doctor.';
+  render();
+}
+
 async function saveCheckInModal() {
   const m = state.activeCheckInModal;
   if (!m) return;
@@ -151,7 +188,8 @@ async function saveCheckInModal() {
     scansOrdered: m.scansOrdered,
     medicinesText: m.medicinesText,
     isEmergencySurgery: m.isEmergencySurgery,
-    surgeryName: m.surgeryName
+    surgeryName: m.surgeryName,
+    surgeonId: m.isEmergencySurgery ? m.surgeonId : undefined
   }));
   if (!ok) return;                       // keep the form open so nothing is lost
   state.activeCheckInModal = null;
@@ -373,21 +411,31 @@ async function confirmCashPayment(patientId) {
 
 // Builds the UPI payment link encoded in the QR.
 // pn = payee name: this is the name the patient sees after scanning.
+// Keep it MINIMAL (pa, pn, am, cu). Extra fields such as a transaction ref (tr), a note (tn) or a
+// merchant code (mc) on a personal UPI ID make many UPI apps stop at
+// "Unable to scan QR - temporary technical issue". They are added only for a real merchant UPI ID.
 function buildUpiUri(amount, note) {
   const u = state.upi;
-  // Keep the note short and plain: special characters / long notes make some UPI apps reject the QR.
-  const tn = String(note || 'Hospital bill').replace(/[^A-Za-z0-9 ]/g, '').trim().slice(0, 40);
-  const tr = 'SATYA' + Date.now();             // unique transaction reference
   const params = [
-    ['pa', String(u.vpa).trim()],              // payee UPI ID (@ must stay as-is)
-    ['pn', u.payeeName],
-    ['tr', tr],
+    ['pa', String(u.vpa).trim()],                       // payee UPI ID (@ must stay as-is)
+    ['pn', String(u.payeeName).trim()],
     ['am', Number(amount).toFixed(2)],
-    ['cu', 'INR'],
-    ['tn', tn]
+    ['cu', 'INR']
   ];
-  if (u.mcc) params.splice(2, 0, ['mc', u.mcc]); // only for a real merchant UPI ID
+  if (u.mcc) {                                          // merchant UPI ID only
+    const tn = String(note || 'Hospital bill').replace(/[^A-Za-z0-9 ]/g, '').trim().slice(0, 40);
+    params.splice(2, 0, ['mc', u.mcc], ['tr', 'SATYA' + Date.now()]);
+    params.push(['tn', tn]);
+  }
   return 'upi://pay?' + params.map(([k, v]) => k + '=' + (k === 'pa' ? v : encodeURIComponent(v))).join('&');
+}
+
+// Fallbacks when the scan fails: copy the UPI ID / open the UPI app straight from this device
+function copyUpiId() {
+  const id = state.upi.vpa;
+  const done = () => showToast('success', `UPI ID ${id} copied. Paste it in any UPI app and enter the amount.`, 5000);
+  if (navigator.clipboard?.writeText) navigator.clipboard.writeText(id).then(done, () => showToast('info', `UPI ID: ${id}`));
+  else showToast('info', `UPI ID: ${id}`);
 }
 
 // Draw the QR locally (no billing data is sent to any third-party QR website)
