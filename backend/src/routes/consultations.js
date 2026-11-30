@@ -8,7 +8,7 @@ router.post('/:id/complete', (req, res) => {
   const c = db.consultations.find(x => x.id === req.params.id);
   if (!c) return res.status(404).json({ error: 'Consultation not found' });
 
-  const { notes, testsOrdered = [], scansOrdered = [], medicinesText, isEmergencySurgery, surgeryName } = req.body;
+  const { notes, testsOrdered = [], scansOrdered = [], medicinesText, isEmergencySurgery, surgeryName, surgeonId } = req.body;
   const stamp = Date.now();
 
   c.status = 'Completed';
@@ -37,10 +37,14 @@ router.post('/:id/complete', (req, res) => {
   if (isEmergencySurgery) {
     const pat = db.patients.find(p => p.id === c.patientId);
     const age = pat?.age || 25;
+    // Surgeon chosen in the check-in drawer (AI suggested or changed by the doctor).
+    // The fee is read from the server's surgeon list, never trusted from the browser.
+    const surgeon = (db.surgeons || []).find(s => s.id === surgeonId);
     db.surgeries.push({
       id: `surg-${stamp}`, patientId: c.patientId, patientName: c.patientName,
       doctorName: c.doctorName, surgeryName: surgeryName || 'Emergency Surgery',
-      age, eligible: age >= 18, amount: 45000,
+      surgeonId: surgeon?.id, surgeonName: surgeon?.name, surgeonSpecialty: surgeon?.specialty,
+      age, eligible: age >= 18, amount: Number(surgeon?.fee) || 45000,
       date: new Date().toISOString().split('T')[0], status: 'Pending'
     });
   }
