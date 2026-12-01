@@ -40,7 +40,7 @@
 
     const TABS = [['overview', 'Overview', 'grid'], ['patients', 'Patients', 'users'], ['doctors', 'Doctors & Surgeons', 'steth'], ['billing', 'Billing', 'wallet'], ['surgeries', 'Surgeries', 'scalpel'], ['labs', 'Lab & Scans', 'flask'], ['pharmacy', 'Pharmacy', 'pill']];
 
-    const S = { page: getToken() ? 'dash' : 'login', tab: 'overview', data: null, error: '', loading: false, search: '', timer: null, modal: null, lastJson: '', nav: false, showPw: false, patientView: null };
+    const S = { page: getToken() ? 'dash' : 'login', tab: 'overview', data: null, error: '', loading: false, search: '', timer: null, modal: null, lastJson: '', nav: false, showPw: false, patientView: null, orderView: null };
 
     // ---------- actions ----------
     async function doLogin(e) {
@@ -166,7 +166,8 @@
       activity: '<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>',
       shield: '<path d="M20 13c0 5-3.5 7.5-7.7 8.9a1 1 0 0 1-.6 0C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.2-2.7a1.2 1.2 0 0 1 1.6 0C14.5 3.8 17 5 19 5a1 1 0 0 1 1 1z"/>',
       eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
-      arrow: '<path d="M19 12H5M12 19l-7-7 7-7"/>'
+      arrow: '<path d="M19 12H5M12 19l-7-7 7-7"/>',
+      chevron: '<path d="m9 18 6-6-6-6"/>'
     };
     const ic = (n, cls) => `<svg class="${cls || ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="width:1.1rem;height:1.1rem">${ICONS[n] || ''}</svg>`;
 
@@ -386,18 +387,69 @@
       return hero('Surgeries', 'Scheduled and completed procedures with eligibility and amount.') + search('Search patient, surgery, doctor…') + table(['Patient', 'Surgery', 'Doctor', 'Date', 'Eligibility', 'Amount', 'Status'], rows, 'No surgeries scheduled.');
     }
 
+    // ----- Lab & Scans / Pharmacy: patient names first, click a name for the full details -----
+    const byPatient = (items) => {
+      const map = new Map();
+      items.forEach(x => { if (!map.has(x.patientName)) map.set(x.patientName, []); map.get(x.patientName).push(x); });
+      return map;
+    };
+    const nameList = (kind, groups, empty) => {
+      if (!groups.length) return `<div class="adm-tablewrap"><div class="adm-empty">${empty}</div></div>`;
+      return `<div class="adm-tablewrap"><div class="overflow-x-auto"><table class="adm-table">
+        <thead><tr><th>Patient</th></tr></thead>
+        <tbody>${groups.map(name => `<tr><td data-label="Patient"><button class="adm-namebtn" data-name="${esc(name)}" onclick="openOrders('${kind}', this.dataset.name)"><span>${esc(name)}</span>${ic('chevron')}</button></td></tr>`).join('')}</tbody>
+      </table></div></div>`;
+    };
+
     function viewLabs(d) {
-      const all = d.bloodTests.map(x => ({ ...x, kind: 'Blood test' })).concat(d.scans.map(x => ({ ...x, kind: 'Scan' })));
-      const rows = all.filter(x => match(x.patientName, x.testName, x.doctorName)).map(x =>
-        [badge(x.kind, 'b-indigo'), `<strong>${esc(x.patientName)}</strong>`, esc(x.testName), esc(x.doctorName), inr(x.amount), x.paid ? badge('On bill', 'b-green') : badge('Not billed', 'b-amber')]);
-      return hero('Lab & Scans', 'Blood tests and imaging ordered by doctors.') + search('Search patient, test, doctor…') + table(['Type', 'Patient', 'Test / Scan', 'Doctor', 'Amount', 'Billing'], rows, 'No lab tests or scans ordered.');
+      const all = d.bloodTests.concat(d.scans);
+      const groups = [...byPatient(all)].filter(([name, items]) => match(name, items.map(x => x.testName + ' ' + x.doctorName).join(' '))).map(([name]) => name);
+      return hero('Lab & Scans', 'Click a patient name to see their blood tests and scans.') + search('Search patient, test, doctor…')
+        + nameList('labs', groups, 'No lab tests or scans ordered.');
     }
 
     function viewPharmacy(d) {
-      const rows = d.pharmacy.filter(x => match(x.patientName, x.medicineName, x.doctorName)).map(x =>
-        [`<strong>${esc(x.patientName)}</strong>`, esc(x.medicineName), esc(x.doctorName), inr(x.amount), x.paid ? badge('On bill', 'b-green') : badge('Not billed', 'b-amber')]);
-      return hero('Pharmacy', 'Medicine orders raised from consultations.') + search('Search patient or medicine…') + table(['Patient', 'Medicines', 'Doctor', 'Amount', 'Billing'], rows, 'No pharmacy orders.');
+      const groups = [...byPatient(d.pharmacy)].filter(([name, items]) => match(name, items.map(x => x.medicineName + ' ' + x.doctorName).join(' '))).map(([name]) => name);
+      return hero('Pharmacy', 'Click a patient name to see their medicine orders.') + search('Search patient or medicine…')
+        + nameList('pharmacy', groups, 'No pharmacy orders.');
     }
+
+    function viewOrdersModal() {
+      const d = S.data, { kind, name } = S.orderView;
+      const p = d.patients.find(x => x.name === name);
+      const row = (k, v) => `<div class="flex justify-between gap-4 py-2 border-b last:border-0 text-sm"><span class="text-slate-500">${k}</span><span class="font-semibold text-right">${v}</span></div>`;
+      const sec = (t, body) => `<div class="mb-4"><h4 class="text-[11px] uppercase tracking-wide font-extrabold text-cyan-700 mb-1">${t}</h4>${body}</div>`;
+      const billBadge = (x) => x.paid ? badge('On bill', 'b-green') : badge('Not billed', 'b-amber');
+      const total = (items) => items.reduce((t, x) => t + (Number(x.amount) || 0), 0);
+      let body;
+      if (kind === 'labs') {
+        const tests = d.bloodTests.filter(x => x.patientName === name), scans = d.scans.filter(x => x.patientName === name);
+        const list = (items, empty) => items.length ? items.map(x => row(esc(x.testName), `${inr(x.amount)} · ${billBadge(x)}`)).join('') : `<p class="text-sm text-slate-400">${empty}</p>`;
+        body = sec(`Blood tests (${tests.length})`, list(tests, 'No blood tests.'))
+          + sec(`Scans (${scans.length})`, list(scans, 'No scans.'))
+          + sec('Total', row('Lab & scan charges', `<strong>${inr(total(tests) + total(scans))}</strong>`));
+      } else {
+        const orders = d.pharmacy.filter(x => x.patientName === name);
+        body = sec(`Medicine orders (${orders.length})`, orders.map(x =>
+          `<div class="py-2 border-b last:border-0 text-sm">
+            <div class="font-semibold text-slate-800">${esc(x.medicineName)}</div>
+            <div class="flex justify-between gap-3 mt-1 text-slate-500"><span>Prescribed by ${esc(x.doctorName)}</span><span class="font-semibold text-slate-800">${inr(x.amount)} · ${billBadge(x)}</span></div>
+          </div>`).join('') || '<p class="text-sm text-slate-400">No orders.</p>')
+          + sec('Total', row('Pharmacy charges', `<strong>${inr(total(orders))}</strong>`));
+      }
+      const doctors = [...new Set((kind === 'labs' ? d.bloodTests.concat(d.scans) : d.pharmacy).filter(x => x.patientName === name).map(x => x.doctorName))];
+      return `<div class="adm-modal" onclick="if(event.target===this)closeOrders()">
+        <div class="adm-detail">
+          <div class="flex items-start justify-between gap-3 mb-4">
+            <div class="min-w-0"><h3 class="font-black text-xl text-slate-900">${esc(name)}</h3><div class="font-mono text-xs text-slate-500">${p ? esc(p.id) : ''}</div></div>
+            <button onclick="closeOrders()" class="adm-btn ghost sm" aria-label="Close">${ic('x')}</button>
+          </div>
+          ${sec('Patient', row('Problem', dash(p && p.problem)) + row('Doctor', esc(doctors.join(', ')) || '-') + row('Age / Blood group', `${dash(p && p.age)} / ${dash(p && p.bloodGroup)}`))}
+          ${body}
+        </div></div>`;
+    }
+    function openOrders(kind, name) { S.orderView = { kind, name }; draw(); }
+    function closeOrders() { S.orderView = null; draw(); }
 
     // ---------- login (mirrors the patient login layout) ----------
     function viewLogin() {
@@ -454,6 +506,7 @@
       </div>`;
     }
 
+
     // ---------- dashboard shell ----------
     function viewDash() {
       const d = S.data;
@@ -498,7 +551,8 @@
         </div>
       </div>
       ${S.modal ? viewForm() : ''}
-      ${S.patientView ? viewPatientModal() : ''}`;
+      ${S.patientView ? viewPatientModal() : ''}
+      ${S.orderView ? viewOrdersModal() : ''}`;
     }
 
     // keepFocus: redraw while typing in the search box without losing the cursor
