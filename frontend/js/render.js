@@ -1,13 +1,71 @@
 // View layer: builds the whole UI from `state`. (Unchanged from the original single-file app.)
-// <option>s for a surgeon dropdown: surgeons related to the problem first, then everyone else.
-function surgeonOptionsHtml(selectedId, recommendedIds = []) {
-  const opt = x => `<option value="${x.id}" ${x.id === selectedId ? 'selected' : ''}>${x.name} - ${x.specialty} (₹${Number(x.fee).toLocaleString('en-IN')})</option>`;
-  const rec = INITIAL_SURGEONS.filter(x => recommendedIds.includes(x.id));
-  const others = INITIAL_SURGEONS.filter(x => !recommendedIds.includes(x.id));
-  const known = INITIAL_SURGEONS.some(x => x.id === selectedId);
-  return (known ? '' : '<option value="" selected disabled>Select a surgeon...</option>')
-    + (rec.length ? `<optgroup label="Recommended for this problem">${rec.map(opt).join('')}</optgroup>` : '')
-    + (others.length ? `<optgroup label="${rec.length ? 'Other surgeons' : 'All surgeons'}">${others.map(opt).join('')}</optgroup>` : '');
+// ---------- Doctors / Surgeons: only the first row is shown, "View All" opens the full list ----------
+// Columns match the Tailwind grid classes used below, so "one row" is right on every screen size.
+function doctorCols() {
+  const w = window.innerWidth;
+  return w >= 1280 ? 6 : w >= 1024 ? 4 : w >= 640 ? 3 : 2;
+}
+function surgeonCols() {
+  const w = window.innerWidth;
+  return w >= 1280 ? 4 : w >= 640 ? 2 : 1;
+}
+const DOCTOR_GRID = 'grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-3 sm:gap-4';
+const SURGEON_GRID = 'grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4';
+
+function doctorCardHtml(doc) {
+  return `
+    <div class="p-4 bg-slate-50 rounded-xl border text-center space-y-1">
+      <i data-lucide="${doc.icon}" class="w-6 h-6 mx-auto text-blue-600"></i>
+      <h4 class="font-bold text-xs text-slate-800 mt-2">${doc.name}</h4>
+      <p class="text-[11px] text-blue-600">${doc.specialty}</p>
+      <p class="text-[10px] text-slate-400">Exp: ${doc.experience}</p>
+      <span class="inline-block mt-2 bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded text-[10px] font-bold">OP ₹${doc.opFee}</span>
+    </div>`;
+}
+function surgeonCardHtml(s) {
+  return `
+    <div class="p-4 bg-slate-50 rounded-xl border text-xs space-y-1">
+      <h4 class="font-bold text-slate-800">${s.name}</h4>
+      <p class="text-indigo-600 font-medium">${s.specialty}</p>
+      <p class="text-slate-400">Exp: ${s.experience}</p>
+      <p class="font-bold text-slate-800 mt-2">Fee: ₹${s.fee.toLocaleString()}</p>
+    </div>`;
+}
+// Full-list popup (used for both doctors and surgeons)
+function viewAllModalHtml(title, count, gridClass, cardsHtml, closeHandler) {
+  return `
+    <div class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-3 sm:p-6" onclick="${closeHandler}">
+      <div class="bg-white rounded-2xl shadow-2xl w-full max-w-6xl max-h-[92dvh] flex flex-col" onclick="event.stopPropagation()">
+        <div class="flex justify-between items-center px-4 sm:px-6 py-4 border-b shrink-0">
+          <h3 class="font-bold text-slate-800 text-sm sm:text-base">${title} <span class="text-slate-400 font-normal">(${count})</span></h3>
+          <button onclick="${closeHandler}" class="text-slate-400 hover:text-slate-700 font-bold text-lg leading-none px-2" aria-label="Close">✕</button>
+        </div>
+        <div class="p-4 sm:p-6 overflow-y-auto">
+          <div class="${gridClass}">${cardsHtml}</div>
+        </div>
+      </div>
+    </div>`;
+}
+const viewAllBtn = (label, handler) => `
+  <div class="mt-4 text-center">
+    <button onclick="${handler}" class="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl shadow">${label}</button>
+  </div>`;
+
+// ---------- Check-in drawer: lab tests / scans related to the problem ----------
+// Related options first; "Show all" reveals the rest of the catalog. No prices are shown.
+function orderChecklistHtml(kind, selected, related, all, showAll) {
+  const chosenExtra = selected.filter(x => !related.includes(x));
+  const rest = all.filter(x => !related.includes(x) && !chosenExtra.includes(x));
+  const item = (t) => `
+    <label class="flex items-center space-x-2 bg-slate-50 p-2 rounded border cursor-pointer">
+      <input type="checkbox" ${selected.includes(t) ? 'checked' : ''} onchange="toggleOrder('${kind}', decodeURIComponent('${encodeURIComponent(t)}'), this.checked)" />
+      <span>${t}</span>
+    </label>`;
+  const grid = (list) => `<div class="grid grid-cols-1 min-[420px]:grid-cols-2 gap-2 text-xs">${list.map(item).join('')}</div>`;
+  return `
+    ${grid(related.concat(chosenExtra))}
+    ${showAll && rest.length ? `<p class="text-[11px] font-semibold text-slate-500 mt-3 mb-1">Other ${kind === 'tests' ? 'tests' : 'scans'}</p>${grid(rest)}` : ''}
+    ${rest.length ? `<button type="button" onclick="toggleShowAllOrders()" class="mt-2 text-[11px] font-bold text-blue-600 hover:underline">${showAll ? 'Show fewer' : `Show all ${kind === 'tests' ? 'tests' : 'scans'} (+${rest.length} more)`}</button>` : ''}`;
 }
 
 function render() {
@@ -261,17 +319,10 @@ function render() {
           <!-- Tab A: Doctor Directory -->
           <div class="bg-white rounded-2xl shadow-xs border p-4 sm:p-6">
             <h3 class="font-bold text-slate-800 text-sm mb-4">Tab A: Multi-Specialty Doctors List</h3>
-            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-3 sm:gap-4">
-              ${INITIAL_DOCTORS.map(doc => `
-                <div class="p-4 bg-slate-50 rounded-xl border text-center space-y-1">
-                  <i data-lucide="${doc.icon}" class="w-6 h-6 mx-auto text-blue-600"></i>
-                  <h4 class="font-bold text-xs text-slate-800 mt-2">${doc.name}</h4>
-                  <p class="text-[11px] text-blue-600">${doc.specialty}</p>
-                  <p class="text-[10px] text-slate-400">Exp: ${doc.experience}</p>
-                  <span class="inline-block mt-2 bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded text-[10px] font-bold">OP ₹${doc.opFee}</span>
-                </div>
-              `).join('')}
+            <div class="${DOCTOR_GRID}">
+              ${INITIAL_DOCTORS.slice(0, doctorCols()).map(doctorCardHtml).join('')}
             </div>
+            ${INITIAL_DOCTORS.length > doctorCols() ? viewAllBtn(`View All Doctors (${INITIAL_DOCTORS.length})`, 'openViewAll(\'doctors\')') : ''}
           </div>
 
           <!-- Tab B: Consultations & Check-In Drawer Trigger -->
@@ -307,16 +358,10 @@ function render() {
           <!-- Tab A: Surgeons List -->
           <div class="bg-white rounded-2xl shadow-xs border p-4 sm:p-6">
             <h3 class="font-bold text-slate-800 text-sm mb-4">Tab A: Specialist Surgeons</h3>
-            <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
-              ${INITIAL_SURGEONS.map(s => `
-                <div class="p-4 bg-slate-50 rounded-xl border text-xs space-y-1">
-                  <h4 class="font-bold text-slate-800">${s.name}</h4>
-                  <p class="text-indigo-600 font-medium">${s.specialty}</p>
-                  <p class="text-slate-400">Exp: ${s.experience}</p>
-                  <p class="font-bold text-slate-800 mt-2">Fee: ₹${s.fee.toLocaleString()}</p>
-                </div>
-              `).join('')}
+            <div class="${SURGEON_GRID}">
+              ${INITIAL_SURGEONS.slice(0, surgeonCols()).map(surgeonCardHtml).join('')}
             </div>
+            ${INITIAL_SURGEONS.length > surgeonCols() ? viewAllBtn(`View All Surgeons (${INITIAL_SURGEONS.length})`, 'openViewAll(\'surgeons\')') : ''}
           </div>
 
           <!-- Tab B: Surgery Queue -->
@@ -329,20 +374,9 @@ function render() {
                     <h4 class="font-bold text-slate-800 text-sm">${s.surgeryName}</h4>
                     <p class="text-slate-600">Patient: <strong>${s.patientName}</strong> (${s.age} Yrs)</p>
                     <p class="text-slate-500">Doctor: ${s.doctorName} | Date: ${s.date}</p>
-                    ${s.status === 'Completed' ? `
-                      <p class="text-indigo-600 font-medium">Surgeon: ${s.surgeonName || '-'}${s.surgeonSpecialty ? ` (${s.surgeonSpecialty})` : ''}</p>
-                    ` : `
-                      <div class="mt-1.5 space-y-1">
-                        <label class="block text-[11px] font-semibold text-slate-700">Surgeon for this surgery</label>
-                        <select onchange="changeSurgeon('${s.id}', this.value)" class="w-full sm:w-80 px-2.5 py-1.5 border rounded-lg text-xs bg-white">
-                          ${surgeonOptionsHtml(s.surgeonId, s.recommendedSurgeonIds || [])}
-                        </select>
-                        ${s.surgeonName ? (s.surgeonRelated
-                          ? '<p class="text-[11px] text-emerald-700 font-medium">✓ Specialist related to this patient\'s problem</p>'
-                          : '<p class="text-[11px] text-amber-700 font-medium">⚠ This surgeon is not a specialist for this problem - pick a recommended surgeon if available</p>')
-                          : '<p class="text-[11px] text-amber-700 font-medium">No surgeon assigned yet - the related surgeon will be assigned when you perform the surgery</p>'}
-                      </div>
-                    `}
+                    ${s.surgeonName
+                      ? `<p class="text-indigo-600 font-medium">Surgeon: ${s.surgeonName}${s.surgeonSpecialty ? ` (${s.surgeonSpecialty})` : ''}</p>`
+                      : `<p class="text-amber-700 font-medium">Surgeon: the related surgeon will be assigned when you perform the surgery</p>`}
                     <p class="font-bold text-blue-600 mt-1">Amount: ₹${s.amount.toLocaleString()}</p>
                   </div>
 
@@ -633,33 +667,13 @@ ${activePatientBill?.paidStatus ? `
             </div>
 
             <div>
-              <label class="block text-xs font-semibold text-slate-700 mb-1">Order Lab / Blood Tests</label>
-              <div class="grid grid-cols-1 min-[420px]:grid-cols-2 gap-2 text-xs">
-                ${['Complete Blood Count (CBC)', 'Lipid Profile', 'Blood Sugar Test', 'Liver Function Test'].map(t => `
-                  <label class="flex items-center space-x-2 bg-slate-50 p-2 rounded border cursor-pointer">
-                    <input type="checkbox" ${state.activeCheckInModal.testsOrdered.includes(t) ? 'checked' : ''} onchange="
-                      if(this.checked){ state.activeCheckInModal.testsOrdered.push('${t}'); }
-                      else { state.activeCheckInModal.testsOrdered = state.activeCheckInModal.testsOrdered.filter(x => x !== '${t}'); }
-                    " />
-                    <span>${t}</span>
-                  </label>
-                `).join('')}
-              </div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Order Lab / Blood Tests ${state.activeCheckInModal.orders?.topics?.length ? `<span class="font-normal text-indigo-600">· related to ${state.activeCheckInModal.orders.topics.join(' + ')} problem</span>` : ''}</label>
+              ${orderChecklistHtml('tests', state.activeCheckInModal.testsOrdered, state.activeCheckInModal.orders?.tests || [], state.activeCheckInModal.orders?.allTests || [], state.activeCheckInModal.showAllOrders)}
             </div>
 
             <div>
-              <label class="block text-xs font-semibold text-slate-700 mb-1">Order Scans / Imaging</label>
-              <div class="grid grid-cols-1 min-[420px]:grid-cols-2 gap-2 text-xs">
-                ${['MRI Scan', 'CT Scan (Head)', 'Ultrasound', 'Retinal OCT Scan'].map(s => `
-                  <label class="flex items-center space-x-2 bg-slate-50 p-2 rounded border cursor-pointer">
-                    <input type="checkbox" ${state.activeCheckInModal.scansOrdered.includes(s) ? 'checked' : ''} onchange="
-                      if(this.checked){ state.activeCheckInModal.scansOrdered.push('${s}'); }
-                      else { state.activeCheckInModal.scansOrdered = state.activeCheckInModal.scansOrdered.filter(x => x !== '${s}'); }
-                    " />
-                    <span>${s}</span>
-                  </label>
-                `).join('')}
-              </div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Order Scans / Imaging ${state.activeCheckInModal.orders?.topics?.length ? `<span class="font-normal text-indigo-600">· related to ${state.activeCheckInModal.orders.topics.join(' + ')} problem</span>` : ''}</label>
+              ${orderChecklistHtml('scans', state.activeCheckInModal.scansOrdered, state.activeCheckInModal.orders?.scans || [], state.activeCheckInModal.orders?.allScans || [], state.activeCheckInModal.showAllOrders)}
             </div>
 
             <div>
@@ -694,9 +708,7 @@ ${activePatientBill?.paidStatus ? `
                       <span>Suggested Surgeon: <strong>${sg.name}</strong> <span class="text-emerald-600">(${sg.specialty})</span></span>
                       <span class="font-bold">Surgery Fee ₹${Number(sg.fee).toLocaleString('en-IN')}</span>
                     </div>` : ''}
-                  <select onchange="setSurgeon(this.value)" class="w-full px-2.5 py-1.5 border rounded-lg text-xs bg-white">
-                    ${surgeonOptionsHtml(m.surgeonId, m.recommendedSurgeonIds || [])}
-                  </select>
+                  ${sg ? '' : '<p class="text-[11px] text-amber-700 font-medium">No surgeon found for this problem in the records.</p>'}
                 </div>`;
               })() : ''}
             </div>
@@ -708,6 +720,10 @@ ${activePatientBill?.paidStatus ? `
         </div>
       </div>
     ` : ''}
+
+    <!-- VIEW ALL: doctors / surgeons -->
+    ${state.viewAll === 'doctors' ? viewAllModalHtml('All Doctors', INITIAL_DOCTORS.length, DOCTOR_GRID, INITIAL_DOCTORS.map(doctorCardHtml).join(''), 'closeViewAll()') : ''}
+    ${state.viewAll === 'surgeons' ? viewAllModalHtml('All Surgeons', INITIAL_SURGEONS.length, SURGEON_GRID, INITIAL_SURGEONS.map(surgeonCardHtml).join(''), 'closeViewAll()') : ''}
 
     <!-- UPI QR PAYMENT MODAL -->
     ${state.showQrModal ? `

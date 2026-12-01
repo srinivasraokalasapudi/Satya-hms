@@ -16,7 +16,8 @@ router.post('/consultation-suggestions', (req, res) => {
   const { problem, notes, age, bloodGroup, doctorName } = req.body;
   const match = ai.analyzeSurgeonFromRecords(problem, notes, doctorName);
   res.json({
-    clinicalNotes: ai.generateClinicalNotesByAI(problem, { age, bloodGroup }),
+    clinicalNotes: ai.generateClinicalNotesByAI(problem, { age, bloodGroup, doctorName }),
+    orders: ai.suggestOrdersByAI(problem, notes, doctorName),
     medicines: ai.suggestMedicinesByAI(problem, notes),
     surgeryName: match.surgeryName,
     surgeon: match.surgeon,

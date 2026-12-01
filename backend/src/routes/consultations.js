@@ -9,7 +9,7 @@ router.post('/:id/complete', (req, res) => {
   const c = db.consultations.find(x => x.id === req.params.id);
   if (!c) return res.status(404).json({ error: 'Consultation not found' });
 
-  const { notes, testsOrdered = [], scansOrdered = [], medicinesText, isEmergencySurgery, surgeryName, surgeonId } = req.body;
+  const { notes, testsOrdered = [], scansOrdered = [], medicinesText, isEmergencySurgery, surgeryName, matchNotes } = req.body;
   const stamp = Date.now();
 
   c.status = 'Completed';
@@ -38,12 +38,9 @@ router.post('/:id/complete', (req, res) => {
   if (isEmergencySurgery) {
     const pat = db.patients.find(p => p.id === c.patientId);
     const age = pat?.age || 25;
-    // Surgeon chosen in the check-in drawer (AI suggested or changed by the doctor).
-    // The fee is read from the server's surgeon list, never trusted from the browser.
-    // If the browser sent no (or an unknown) surgeon, pick the one related to the problem / doctor,
-    // so a surgery never ends up with a missing or unrelated surgeon.
-    const surgeon = (db.surgeons || []).find(s => s.id === surgeonId)
-      || ai.analyzeSurgeonFromRecords(c.problem, '', c.doctorName).surgeon;
+    // The surgeon is fixed by the AI match (patient problem -> consulting doctor's specialty), so a surgery
+    // always gets the surgeon related to the problem. The fee is read from the server's surgeon list.
+    const surgeon = ai.analyzeSurgeonFromRecords(c.problem, matchNotes || '', c.doctorName).surgeon;
     db.surgeries.push({
       id: `surg-${stamp}`, patientId: c.patientId, patientName: c.patientName,
       doctorName: c.doctorName, surgeryName: surgeryName || ai.suggestEmergencySurgeryByAI(c.problem, '', c.doctorName),

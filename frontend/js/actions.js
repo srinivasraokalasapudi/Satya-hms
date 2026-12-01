@@ -103,6 +103,24 @@ async function handleAppointmentSubmit(e) {
   render();
 }
 
+// ---- Doctors / Surgeons "View All" popup ----
+function openViewAll(kind) { state.viewAll = kind; render(); }
+function closeViewAll() { state.viewAll = null; render(); }
+
+// ---- Check-in drawer: tick / untick a lab test or scan ----
+function toggleOrder(kind, name, checked) {
+  const m = state.activeCheckInModal;
+  if (!m) return;
+  const key = kind === 'tests' ? 'testsOrdered' : 'scansOrdered';
+  m[key] = checked ? [...new Set([...m[key], name])] : m[key].filter(x => x !== name);
+}
+function toggleShowAllOrders() {
+  const m = state.activeCheckInModal;
+  if (!m) return;
+  m.showAllOrders = !m.showAllOrders;
+  render();
+}
+
 async function openCheckInModal(consultId) {
   const c = state.consultations.find(item => item.id === consultId);
   if (!c) return;
@@ -124,6 +142,8 @@ async function openCheckInModal(consultId) {
       notesAI: !c.notes,
       testsOrdered: c.testsOrdered || [],
       scansOrdered: c.scansOrdered || [],
+      orders: ai.orders || null,            // tests / scans related to the problem
+      showAllOrders: false,
       medicinesText: ai.medicines.medicinesText,
       isEmergencySurgery: c.problem.toLowerCase().includes('crack') || c.problem.toLowerCase().includes('emergency'),
       surgeryName: ai.surgeryName,
@@ -146,9 +166,10 @@ async function regenerateClinicalNotes() {
   const patient = state.patients.find(p => p.id === m.patientId);
   try {
     const ai = await api.post('/api/ai/consultation-suggestions', {
-      problem: m.problem, age: patient?.age, bloodGroup: patient?.bloodGroup
+      problem: m.problem, age: patient?.age, bloodGroup: patient?.bloodGroup, doctorName: m.doctorName
     });
     m.notes = ai.clinicalNotes;
+    m.orders = ai.orders || m.orders;
     m.notesAI = true;
   } catch (err) {
     alert(err.message);
@@ -186,14 +207,6 @@ async function matchSurgeonByAI() {
   render();
 }
 
-function setSurgeon(id) {
-  const m = state.activeCheckInModal;
-  if (!m) return;
-  m.surgeonId = id;
-  m.surgeonReason = 'Surgeon changed manually by the doctor.';
-  render();
-}
-
 async function saveCheckInModal() {
   const m = state.activeCheckInModal;
   if (!m) return;
@@ -204,19 +217,14 @@ async function saveCheckInModal() {
     medicinesText: m.medicinesText,
     isEmergencySurgery: m.isEmergencySurgery,
     surgeryName: m.surgeryName,
-    surgeonId: m.isEmergencySurgery ? m.surgeonId : undefined
+    // The surgeon is matched on the server from the problem; only doctor-written notes are sent as a hint.
+    matchNotes: m.notesAI ? '' : m.notes
   }));
   if (!ok) return;                       // keep the form open so nothing is lost
   state.activeCheckInModal = null;
   // Surgery was routed -> jump to the Surgery section. Lab / pharmacy charges are already on the bill.
   if (m.isEmergencySurgery) state.activeTab = 3;
   render();
-}
-
-// Change the surgeon of a pending surgery from the Surgery queue
-function changeSurgeon(surgId, surgeonId) {
-  if (!surgeonId) return;
-  return run(api.post(`/api/surgeries/${surgId}/surgeon`, { surgeonId }));
 }
 
 async function performSurgery(surgId) {

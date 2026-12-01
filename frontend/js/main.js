@@ -16,3 +16,11 @@ window.onload = async function () {
   }
   render();
 };
+
+// "One row" of doctors / surgeons depends on the screen width: redraw when the column count changes.
+let lastCols = [doctorCols(), surgeonCols()].join();
+window.addEventListener('resize', () => {
+  const cols = [doctorCols(), surgeonCols()].join();
+  if (cols !== lastCols) { lastCols = cols; if (state.isLoggedIn && (state.activeTab === 2 || state.activeTab === 3) && !state.activeCheckInModal) render(); }
+});
+window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && state.viewAll) closeViewAll(); });

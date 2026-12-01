@@ -189,6 +189,16 @@ function subtypeFor(cat, problemText) {
   return (cat.subtypes || []).find(st => st.words.some(w => hasWord(t, w))) || null;
 }
 
+// Every category that the text mentions, best match first: [{ id, label, score }].
+function matchCategories(text) {
+  const t = normalise(text);
+  if (!t.trim()) return [];
+  return CATEGORIES
+    .map(cat => ({ id: cat.id, label: cat.label, score: cat.problem.filter(w => hasWord(t, w)).length }))
+    .filter(x => x.score > 0)
+    .sort((a, b) => b.score - a.score);
+}
+
 const SOURCE_TEXT = { problem: 'the patient problem', doctor: "the consulting doctor's specialty", notes: "the doctor's notes" };
 
 // ---------------- DOCTORS ----------------
@@ -294,4 +304,4 @@ function surgeryMatchInfo(db, surgery) {
   };
 }
 
-module.exports = { matchDoctor, matchSurgeon, surgeryMatchInfo, classify };
+module.exports = { matchDoctor, matchSurgeon, surgeryMatchInfo, classify, matchCategories, categoryFromDoctor, hasWord, normalise };

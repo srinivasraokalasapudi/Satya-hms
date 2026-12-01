@@ -49,6 +49,7 @@ let state = {
   selectedBillingPatientId: null,
   selectedReportPatientId: null,
   activeCheckInModal: null,
+  viewAll: null, // 'doctors' | 'surgeons' -> full-list popup
   showQrModal: false,
   upi: { vpa: '9515193331@ybl', payeeName: 'Satya Multi-Speciality Hospital', bankName: 'State Bank of India' },
   showCashModal: false,
