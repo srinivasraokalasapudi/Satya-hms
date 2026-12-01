@@ -510,7 +510,9 @@
     // ---------- dashboard shell ----------
     function viewDash() {
       const d = S.data;
-      const counts = d ? { patients: d.patients.length, doctors: d.doctors.length + d.surgeons.length, surgeries: d.surgeries.length, billing: d.bills.length, labs: d.bloodTests.length + d.scans.length, pharmacy: d.pharmacy.length } : {};
+      // Sidebar badges count PATIENTS (not individual tests / orders). Doctors & Surgeons shows no number.
+      const uniq = (list) => new Set(list.map(x => x.patientName)).size;
+      const counts = d ? { patients: d.patients.length, surgeries: uniq(d.surgeries), billing: uniq(d.bills), labs: uniq(d.bloodTests.concat(d.scans)), pharmacy: uniq(d.pharmacy) } : {};
       const cur = TABS.find(t => t[0] === S.tab) || TABS[0];
       const body = !d ? `<div class="adm-panel adm-empty">${S.error ? esc(S.error) : 'Loading…'}</div>`
         : { overview: viewOverview, patients: viewPatients, doctors: viewDoctors, billing: viewBilling, surgeries: viewSurgeries, labs: viewLabs, pharmacy: viewPharmacy }[S.tab](d);
