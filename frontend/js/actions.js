@@ -16,9 +16,18 @@ async function run(promise) {
   return ok;
 }
 
-function switchTab(tabId) {
+// Doctor / surgeon lists are editable from the admin dashboard, so reload them when the screens that show them open.
+async function refreshStaff() {
+  try {
+    INITIAL_DOCTORS = await api.get('/api/doctors');
+    INITIAL_SURGEONS = await api.get('/api/surgeons');
+  } catch (err) { console.warn('Could not refresh doctors / surgeons:', err); }
+}
+
+async function switchTab(tabId) {
   state.activeTab = tabId;
   render();
+  if (tabId === 1 || tabId === 2 || tabId === 3) { await refreshStaff(); render(); }
 }
 
 // Clear every screen-level leftover (selections, forms, pop-ups) for a fresh start
@@ -99,9 +108,10 @@ async function openCheckInModal(consultId) {
   if (!c) return;
 
   try {
+    await refreshStaff();
     const patient = state.patients.find(p => p.id === c.patientId);
     const ai = await api.post('/api/ai/consultation-suggestions', {
-      problem: c.problem, notes: c.notes, age: patient?.age, bloodGroup: patient?.bloodGroup
+      problem: c.problem, notes: c.notes, age: patient?.age, bloodGroup: patient?.bloodGroup, doctorName: c.doctorName
     });
 
     state.activeCheckInModal = {
@@ -120,7 +130,8 @@ async function openCheckInModal(consultId) {
       aiReason: ai.medicines.reason,
       // AI suggested surgeon (shown when "Route to Surgery" is ticked)
       surgeonId: ai.surgeon?.id || '',
-      surgeonReason: ai.surgeonReason || ''
+      surgeonReason: ai.surgeonReason || '',
+      recommendedSurgeonIds: ai.recommendedSurgeonIds || []
     };
   } catch (err) {
     alert(err.message);
@@ -160,9 +171,13 @@ async function matchSurgeonByAI() {
   m.surgeonBusy = true;
   render();
   try {
-    const res = await api.post('/api/ai/match-surgeon', { problem: m.problem, notes: m.notes });
+    // AI-drafted notes mention many unrelated body parts, so only doctor-written notes are sent.
+    const res = await api.post('/api/ai/match-surgeon', {
+      problem: m.problem, notes: m.notesAI ? '' : m.notes, doctorName: m.doctorName
+    });
     m.surgeonId = res.surgeon?.id || '';
     m.surgeonReason = res.reason;
+    m.recommendedSurgeonIds = res.recommendedIds || [];
     m.surgeryName = res.surgeryName || m.surgeryName;
   } catch (err) {
     alert(err.message);
@@ -196,6 +211,12 @@ async function saveCheckInModal() {
   // Surgery was routed -> jump to the Surgery section. Lab / pharmacy charges are already on the bill.
   if (m.isEmergencySurgery) state.activeTab = 3;
   render();
+}
+
+// Change the surgeon of a pending surgery from the Surgery queue
+function changeSurgeon(surgId, surgeonId) {
+  if (!surgeonId) return;
+  return run(api.post(`/api/surgeries/${surgId}/surgeon`, { surgeonId }));
 }
 
 async function performSurgery(surgId) {

@@ -1,6 +1,7 @@
 const router = require('express').Router();
 const store = require('../db');
 const { snapshot } = require('../services/snapshot');
+const ai = require('../services/aiService');
 
 // Complete a consultation and route orders to lab, scans, pharmacy and surgery.
 router.post('/:id/complete', (req, res) => {
@@ -39,10 +40,13 @@ router.post('/:id/complete', (req, res) => {
     const age = pat?.age || 25;
     // Surgeon chosen in the check-in drawer (AI suggested or changed by the doctor).
     // The fee is read from the server's surgeon list, never trusted from the browser.
-    const surgeon = (db.surgeons || []).find(s => s.id === surgeonId);
+    // If the browser sent no (or an unknown) surgeon, pick the one related to the problem / doctor,
+    // so a surgery never ends up with a missing or unrelated surgeon.
+    const surgeon = (db.surgeons || []).find(s => s.id === surgeonId)
+      || ai.analyzeSurgeonFromRecords(c.problem, '', c.doctorName).surgeon;
     db.surgeries.push({
       id: `surg-${stamp}`, patientId: c.patientId, patientName: c.patientName,
-      doctorName: c.doctorName, surgeryName: surgeryName || 'Emergency Surgery',
+      doctorName: c.doctorName, surgeryName: surgeryName || ai.suggestEmergencySurgeryByAI(c.problem, '', c.doctorName),
       surgeonId: surgeon?.id, surgeonName: surgeon?.name, surgeonSpecialty: surgeon?.specialty,
       age, eligible: age >= 18, amount: Number(surgeon?.fee) || 45000,
       date: new Date().toISOString().split('T')[0], status: 'Pending'

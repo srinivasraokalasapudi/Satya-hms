@@ -1,4 +1,15 @@
 // View layer: builds the whole UI from `state`. (Unchanged from the original single-file app.)
+// <option>s for a surgeon dropdown: surgeons related to the problem first, then everyone else.
+function surgeonOptionsHtml(selectedId, recommendedIds = []) {
+  const opt = x => `<option value="${x.id}" ${x.id === selectedId ? 'selected' : ''}>${x.name} - ${x.specialty} (₹${Number(x.fee).toLocaleString('en-IN')})</option>`;
+  const rec = INITIAL_SURGEONS.filter(x => recommendedIds.includes(x.id));
+  const others = INITIAL_SURGEONS.filter(x => !recommendedIds.includes(x.id));
+  const known = INITIAL_SURGEONS.some(x => x.id === selectedId);
+  return (known ? '' : '<option value="" selected disabled>Select a surgeon...</option>')
+    + (rec.length ? `<optgroup label="Recommended for this problem">${rec.map(opt).join('')}</optgroup>` : '')
+    + (others.length ? `<optgroup label="${rec.length ? 'Other surgeons' : 'All surgeons'}">${others.map(opt).join('')}</optgroup>` : '');
+}
+
 function render() {
   const appEl = document.getElementById('app');
   if (!appEl) return;
@@ -318,7 +329,20 @@ function render() {
                     <h4 class="font-bold text-slate-800 text-sm">${s.surgeryName}</h4>
                     <p class="text-slate-600">Patient: <strong>${s.patientName}</strong> (${s.age} Yrs)</p>
                     <p class="text-slate-500">Doctor: ${s.doctorName} | Date: ${s.date}</p>
-                    ${s.surgeonName ? `<p class="text-indigo-600 font-medium">Surgeon: ${s.surgeonName}${s.surgeonSpecialty ? ` (${s.surgeonSpecialty})` : ''}</p>` : ''}
+                    ${s.status === 'Completed' ? `
+                      <p class="text-indigo-600 font-medium">Surgeon: ${s.surgeonName || '-'}${s.surgeonSpecialty ? ` (${s.surgeonSpecialty})` : ''}</p>
+                    ` : `
+                      <div class="mt-1.5 space-y-1">
+                        <label class="block text-[11px] font-semibold text-slate-700">Surgeon for this surgery</label>
+                        <select onchange="changeSurgeon('${s.id}', this.value)" class="w-full sm:w-80 px-2.5 py-1.5 border rounded-lg text-xs bg-white">
+                          ${surgeonOptionsHtml(s.surgeonId, s.recommendedSurgeonIds || [])}
+                        </select>
+                        ${s.surgeonName ? (s.surgeonRelated
+                          ? '<p class="text-[11px] text-emerald-700 font-medium">✓ Specialist related to this patient\'s problem</p>'
+                          : '<p class="text-[11px] text-amber-700 font-medium">⚠ This surgeon is not a specialist for this problem - pick a recommended surgeon if available</p>')
+                          : '<p class="text-[11px] text-amber-700 font-medium">No surgeon assigned yet - the related surgeon will be assigned when you perform the surgery</p>'}
+                      </div>
+                    `}
                     <p class="font-bold text-blue-600 mt-1">Amount: ₹${s.amount.toLocaleString()}</p>
                   </div>
 
@@ -671,7 +695,7 @@ ${activePatientBill?.paidStatus ? `
                       <span class="font-bold">Surgery Fee ₹${Number(sg.fee).toLocaleString('en-IN')}</span>
                     </div>` : ''}
                   <select onchange="setSurgeon(this.value)" class="w-full px-2.5 py-1.5 border rounded-lg text-xs bg-white">
-                    ${INITIAL_SURGEONS.map(x => `<option value="${x.id}" ${x.id === m.surgeonId ? 'selected' : ''}>${x.name} - ${x.specialty} (₹${Number(x.fee).toLocaleString('en-IN')})</option>`).join('')}
+                    ${surgeonOptionsHtml(m.surgeonId, m.recommendedSurgeonIds || [])}
                   </select>
                 </div>`;
               })() : ''}

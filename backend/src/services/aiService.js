@@ -1,38 +1,8 @@
-const store = require('../db');
+const matching = require('./matchingService');
 
-// Find a doctor by specialty keyword in the (admin-editable) doctor list.
-function pickDoctor(keyword) {
-  const list = store.get().doctors || [];
-  const k = keyword.toLowerCase();
-  return list.find(d => (d.specialty || '').toLowerCase().includes(k))
-    || list.find(d => (d.specialty || '').toLowerCase().includes('general'))
-    || list[0]
-    || { id: 'none', name: 'General Physician', specialty: 'General Medicine', experience: '-', icon: 'stethoscope', opFee: 500 };
-}
-
+// Doctor / surgeon matching lives in matchingService.js (shared category table for doctors and surgeons).
 function analyzeDoctorFromRecords(problemText) {
-  const text = (problemText || '').toLowerCase().trim();
-  const has = (...words) => words.some(w => text.includes(w));
-
-  if (!text) {
-    return { doctor: pickDoctor('general'), reason: 'Default General Physician selected from records.' };
-  }
-  if (has('eye', 'vision', 'sight', 'cataract', 'retina')) {
-    return { doctor: pickDoctor('ophthal'), reason: 'Matched Ophthalmology record for eye symptoms.' };
-  }
-  if (has('heart', 'chest', 'bp', 'cardio')) {
-    return { doctor: pickDoctor('cardio'), reason: 'Matched Cardiology record for chest symptoms.' };
-  }
-  if (has('brain', 'head', 'dizzy', 'migraine')) {
-    return { doctor: pickDoctor('neuro'), reason: 'Matched Neurology record for neurological symptoms.' };
-  }
-  if (has('bone', 'fracture', 'joint', 'crack', 'ortho')) {
-    return { doctor: pickDoctor('ortho'), reason: 'Matched Orthopedics record for bone/joint symptoms.' };
-  }
-  if (has('skin', 'rash', 'allergy', 'itch')) {
-    return { doctor: pickDoctor('derma'), reason: 'Matched Dermatology record for skin symptoms.' };
-  }
-  return { doctor: pickDoctor('general'), reason: 'Matched General Medicine record.' };
+  return matching.matchDoctor(problemText);
 }
 
 function suggestMedicinesByAI(problemText, notesText = '') {
@@ -70,54 +40,15 @@ function suggestMedicinesByAI(problemText, notesText = '') {
   };
 }
 
-function suggestEmergencySurgeryByAI(problemText, notesText = '') {
-  const combined = `${problemText || ''} ${notesText || ''}`.toLowerCase();
-  if (combined.includes('crack') || combined.includes('fracture') || combined.includes('bone')) {
-    return 'Emergency Fracture Fixation / ORIF Surgery';
-  }
-  if (combined.includes('eye') || combined.includes('vision') || combined.includes('cataract')) {
-    return 'Emergency Cataract / Ocular Surgery';
-  }
-  if (combined.includes('heart') || combined.includes('chest') || combined.includes('cardiac')) {
-    return 'Emergency Cardiac Intervention';
-  }
-  return 'Emergency Surgical Procedure';
+// Surgery name that belongs to the same field as the matched surgeon.
+function suggestEmergencySurgeryByAI(problemText, notesText = '', doctorName = '') {
+  return matching.matchSurgeon(problemText, notesText, doctorName).surgeryName;
 }
 
-// ---------- AI Surgeon matching (used when a patient is routed to surgery) ----------
-// Picks the best surgeon from the (admin-editable) surgeon list by problem / notes / surgery type.
-function pickSurgeon(keyword) {
-  const list = store.get().surgeons || [];
-  const k = keyword.toLowerCase();
-  return list.find(s => (s.specialty || '').toLowerCase().includes(k)) || null;
+// AI surgeon recommendation: problem -> consulting doctor's specialty -> notes.
+function analyzeSurgeonFromRecords(problemText, notesText = '', doctorName = '') {
+  return matching.matchSurgeon(problemText, notesText, doctorName);
 }
-
-function analyzeSurgeonFromRecords(problemText, notesText = '') {
-  const text = `${problemText || ''} ${notesText || ''}`.toLowerCase();
-  const has = (...words) => words.some(w => text.includes(w));
-  const list = store.get().surgeons || [];
-
-  let surgeon = null, reason = '';
-  if (has('eye', 'vision', 'sight', 'cataract', 'retina', 'ocular')) {
-    surgeon = pickSurgeon('ophthal');
-    reason = 'Matched Ophthalmic Surgeon for eye / vision problem.';
-  } else if (has('heart', 'chest', 'cardiac', 'cardio', 'bp')) {
-    surgeon = pickSurgeon('cardiac');
-    reason = 'Matched Cardiac Surgeon for heart / chest problem.';
-  } else if (has('bone', 'fracture', 'crack', 'joint', 'knee', 'ortho', 'sprain')) {
-    surgeon = pickSurgeon('ortho');
-    reason = 'Matched Orthopedic Trauma Surgeon for bone / joint injury.';
-  } else if (has('stomach', 'abdomen', 'abdominal', 'appendix', 'hernia', 'gall', 'gastric', 'ulcer')) {
-    surgeon = pickSurgeon('general');
-    reason = 'Matched General & Laparoscopic Surgeon for abdominal problem.';
-  }
-  if (!surgeon) {
-    surgeon = pickSurgeon('general') || list[0] || null;
-    reason = surgeon ? 'No specific match found - General Surgeon selected from records.' : 'No surgeons are available in the records.';
-  }
-  return { surgeon, reason };
-}
-
 
 // ---------- AI-drafted Doctor Clinical Notes ----------
 // Each topic: keywords that trigger it + the structured pieces of the note.

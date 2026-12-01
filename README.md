@@ -46,6 +46,8 @@ To host the frontend separately, set `window.API_BASE = 'http://localhost:3000'`
 | POST | /api/ai/consultation-suggestions | AI medicines + surgery suggestion |
 | POST | /api/appointments | book consultation |
 | POST | /api/consultations/:id/complete | save diagnosis, route orders |
+| POST | /api/surgeries/:id/surgeon | change the surgeon of a pending surgery |
+| POST | /api/ai/match-surgeon | AI surgeon recommendation (problem + doctorName) |
 | POST | /api/surgeries/:id/perform | mark surgery done |
 | POST | /api/services/:blood\|scan/:id/pay | mark lab/scan paid |
 | POST | /api/pharmacy/:id/pay | mark medicine paid |
@@ -89,6 +91,19 @@ Patient login / logout no longer wipes hospital records; each one is logged for 
 
 API (Bearer token from `POST /api/admin/login`): `GET /api/admin/overview`, `POST|PUT|DELETE /api/admin/doctors[/:id]`,
 `POST|PUT|DELETE /api/admin/surgeons[/:id]`, `POST /api/admin/reset`, `POST /api/admin/logout`.
+
+## Doctor & surgeon matching
+One shared category table (eye, heart, lung, neuro, bone/joint, abdominal, kidney/urinary, women's health, ENT, dental, skin, diabetes/hormone, mental health, child health) drives **both** the appointment doctor
+and the surgery surgeon, so they always belong to the same field.
+- **Appointment:** the problem text picks the doctor (eye -> Ophthalmology, chest -> Cardiology, ...).
+- **Surgery:** the surgeon is picked from the patient's problem, then the consulting doctor's specialty
+  (then doctor-written notes). If the consulting doctor is also a surgeon in that field, the same person is kept.
+- Sub-specialists are preferred when the problem is specific (back pain -> Spine, knee/hip -> Joint Replacement, retina -> Vitreo-Retinal, ulcer -> Gastrointestinal, angina -> Interventional Cardiology, veins -> Vascular).
+- Works with admin-edited names (e.g. "Eye Surgeon" instead of "Ophthalmic Surgeon").
+- The surgeon dropdown lists **Recommended for this problem** first, then the other surgeons.
+- In the Surgery queue each pending surgery shows its surgeon, a "related / not a specialist" hint, and a dropdown to change
+  the surgeon before pressing **Perform Surgery** (the fee follows the surgeon). If no surgeon was saved, the related one is assigned automatically.
+- If the problem has no specialist surgeon in the records (e.g. skin), the General Surgeon is used and a message says so.
 
 ## Workflow shortcuts
 - **Save Diagnosis & Auto-Route Orders** -> lab tests, scans and medicines are added to the patient's bill immediately; if surgery was routed, the app opens the Surgery section.
